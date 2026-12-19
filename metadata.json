@@ -1,0 +1,6 @@
+{
+  "name": "阿斯拉达 1:1 车载机动头工程图纸与打印系统",
+  "description": "面向高智能方程式阿斯拉达（Asurada）1:1车载等比例机动头的3D装配预览、参数化三视图尺寸文档、分件3D打印清单与STL模型导出工具。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
