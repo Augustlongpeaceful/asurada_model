@@ -27,11 +27,18 @@ export const BlueprintDrawings: React.FC<BlueprintDrawingsProps> = ({
   const { dims } = spec;
   const hs = config.headScale;
   const ws = config.wingScale;
+  const wl = config.wingLengthScale;
+  const ww = config.wingWidthScale;
+  const wh = config.wingHeightScale;
+  const effLen = ws * wl;
+  const effHei = ws * wh;
   const haloXZ = 0.65 * hs + 0.35 * ws;
+  const haloY = 0.5 * hs + 0.5 * effHei;
+  const haloZ = haloXZ * (0.85 + 0.15 * ww);
   const baseHeadY = -139.4;
   const headCenterY = -68 - 71.4 * hs;
   const sphereTopY = -68 - 142.8 * hs;
-  const wingHalfPx = (29.0 * hs + 53.1 * ws) * 1.7;
+  const wingHalfPx = (29.0 * hs + 53.1 * effLen) * 1.7;
   const wingAnchorX = 49.3 * hs;
   const wingAnchorY = headCenterY - 3.4 * hs;
   const presetInfo = SCALE_PRESETS.find((p) => p.id === config.scalePreset);
@@ -92,7 +99,7 @@ export const BlueprintDrawings: React.FC<BlueprintDrawingsProps> = ({
               Super Asurada 1:1 纯外壳工程三视图（原著动画标准比例）
             </h1>
             <p className="mt-1.5 text-sm text-slate-400 max-w-2xl">
-              当前手动比例：圆形头部 <span className="font-mono-num text-sky-400">{Math.round(hs * 100)}%</span>（Ø{dims.sphereDiameter} mm） · 双翼 <span className="font-mono-num text-sky-400">{Math.round(ws * 100)}%</span>（翼展 {dims.totalWingspan} mm / {dims.wingToHeadRatio.toFixed(2)}D），三视图实时同步变形。
+              当前手动比例：圆形头部 <span className="font-mono-num text-sky-400">{Math.round(hs * 100)}%</span>（Ø{dims.sphereDiameter} mm） · 双翼整体 <span className="font-mono-num text-sky-400">{Math.round(ws * 100)}%</span> · 长/宽/高 <span className="font-mono-num text-sky-400">{Math.round(wl * 100)}/{Math.round(ww * 100)}/{Math.round(wh * 100)}%</span>（翼展 {dims.totalWingspan} mm / {dims.wingToHeadRatio.toFixed(2)}D），三视图实时同步变形。
             </p>
           </div>
         </div>
@@ -209,7 +216,7 @@ export const BlueprintDrawings: React.FC<BlueprintDrawingsProps> = ({
         </div>
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between text-xs">
-            <span className="text-white font-medium">双翼大小</span>
+            <span className="text-white font-medium">双翼整体</span>
             <span className="font-mono-num text-sky-400">{Math.round(ws * 100)}%</span>
           </div>
           <input
@@ -221,6 +228,76 @@ export const BlueprintDrawings: React.FC<BlueprintDrawingsProps> = ({
             onChange={(e) => onUpdateConfig({ wingScale: Number(e.target.value) })}
             className="cad-slider w-full"
           />
+        </div>
+      </div>
+
+      {/* Twin Wing Independent Length / Width / Height Manual Sliders */}
+      <div className="grid grid-cols-1 sm:grid-cols-4 gap-5 py-4 border-b border-white/8 items-center">
+        <div className="flex flex-col gap-1.5">
+          <div className="flex items-center justify-between text-xs">
+            <span className="text-white font-medium">双翼长度（外延 X）</span>
+            <span className="font-mono-num text-sky-400">
+              {Math.round(wl * 100)}% · {dims.wingProtrusionEach}mm
+            </span>
+          </div>
+          <input
+            type="range"
+            min={0.65}
+            max={1.4}
+            step={0.02}
+            value={wl}
+            onChange={(e) => onUpdateConfig({ wingLengthScale: Number(e.target.value) })}
+            className="cad-slider w-full"
+          />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <div className="flex items-center justify-between text-xs">
+            <span className="text-white font-medium">双翼宽度（前后 Z）</span>
+            <span className="font-mono-num text-sky-400">
+              {Math.round(ww * 100)}% · {dims.wingDepth}mm
+            </span>
+          </div>
+          <input
+            type="range"
+            min={0.65}
+            max={1.4}
+            step={0.02}
+            value={ww}
+            onChange={(e) => onUpdateConfig({ wingWidthScale: Number(e.target.value) })}
+            className="cad-slider w-full"
+          />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <div className="flex items-center justify-between text-xs">
+            <span className="text-white font-medium">双翼高度（纵高 Y）</span>
+            <span className="font-mono-num text-sky-400">
+              {Math.round(wh * 100)}% · {dims.wingRootHeight}mm
+            </span>
+          </div>
+          <input
+            type="range"
+            min={0.65}
+            max={1.4}
+            step={0.02}
+            value={wh}
+            onChange={(e) => onUpdateConfig({ wingHeightScale: Number(e.target.value) })}
+            className="cad-slider w-full"
+          />
+        </div>
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={() =>
+              onUpdateConfig({
+                wingLengthScale: 1.0,
+                wingWidthScale: 1.0,
+                wingHeightScale: 1.0,
+              })
+            }
+            className="w-full sm:w-auto rounded-md border border-white/12 bg-[#141A23] px-3.5 py-2 text-xs font-medium text-slate-300 hover:border-sky-500/40 hover:text-white transition-colors whitespace-nowrap"
+          >
+            重置双翼长宽高 (100%)
+          </button>
         </div>
       </div>
 
@@ -300,42 +377,54 @@ export const BlueprintDrawings: React.FC<BlueprintDrawingsProps> = ({
             <line x1="29" y1="-74.8" x2="29" y2="-44.2" stroke={outlineSecondary} strokeWidth="1.0" />
             <circle cx="0" cy="-59" r="5" fill={blackCavity} stroke={outlinePrimary} strokeWidth="1.1" />
 
-            {/* Rear Swept Annular Collar Halo (Dynamic scale) */}
-            <g transform={`translate(0, ${headCenterY}) scale(${haloXZ}, ${0.5 * hs + 0.5 * ws}) translate(0, ${-baseHeadY})`}>
+            {/* Rear Swept Annular Collar Halo matching twin wing top height */}
+            <g transform={`translate(0, ${headCenterY}) scale(${haloXZ}, ${haloY}) translate(0, ${-baseHeadY})`}>
               <path
-                d="M -112,-173 C -82,-198 82,-198 112,-173 L 100,-157 C 72,-180 -72,-180 -100,-157 Z"
+                d="M -112,-180 C -82,-196 82,-196 112,-180 L 100,-163 C 72,-178 -72,-178 -100,-163 Z"
                 fill={fillSoft}
                 stroke={outlineSecondary}
                 strokeWidth="1.5"
               />
             </g>
 
-            {/* LEFT HEROIC STRAIGHT ANGULAR WING (anchored to sphere cheek) */}
-            <g transform={`translate(${-wingAnchorX}, ${wingAnchorY}) scale(${ws}) translate(49, 142.8)`}>
-              <polygon
-                points="-49,-167 -134,-180 -139.4,-169 -136,-156 -66,-105 -56,-105 -60,-138 -47,-158"
+            {/* LEFT HEROIC WING with smooth concave anime inner curve */}
+            <g transform={`translate(${-wingAnchorX}, ${wingAnchorY}) scale(${effLen}, ${effHei}) translate(49, 142.8)`}>
+              <path
+                d="M -56,-169 L -134,-180 L -139.4,-169 L -136,-156 L -65,-105 L -52,-114 Q -65,-139 -47,-159 Z"
                 fill={fillSoft}
                 stroke={outlinePrimary}
                 strokeWidth="2.0"
                 strokeLinejoin="round"
               />
-              <polygon points="-60,-161 -87,-165 -91,-132 -70,-116 -67,-138" fill={rubyFill} stroke={accentRed} strokeWidth="1.3" />
-              <polygon points="-91,-166 -112,-169 -115,-149 -95,-135" fill={rubyFill} stroke={accentRed} strokeWidth="1.3" />
-              <polygon points="-116,-170 -131,-172 -131,-161 -119,-152" fill={rubyFill} stroke={accentRed} strokeWidth="1.3" />
+              <path
+                d="M -60,-163 L -87,-167 L -91,-132 L -68,-115 L -59,-121 Q -70,-139 -54,-156 Z"
+                fill={rubyFill}
+                stroke={accentRed}
+                strokeWidth="1.3"
+                strokeLinejoin="round"
+              />
+              <polygon points="-91,-167 -112,-170 -115,-149 -95,-135" fill={rubyFill} stroke={accentRed} strokeWidth="1.3" />
+              <polygon points="-116,-171 -131,-173 -131,-161 -119,-152" fill={rubyFill} stroke={accentRed} strokeWidth="1.3" />
             </g>
 
-            {/* RIGHT HEROIC STRAIGHT ANGULAR WING (anchored to sphere cheek) */}
-            <g transform={`translate(${wingAnchorX}, ${wingAnchorY}) scale(${ws}) translate(-49, 142.8)`}>
-              <polygon
-                points="49,-167 134,-180 139.4,-169 136,-156 66,-105 56,-105 60,-138 47,-158"
+            {/* RIGHT HEROIC WING with smooth concave anime inner curve */}
+            <g transform={`translate(${wingAnchorX}, ${wingAnchorY}) scale(${effLen}, ${effHei}) translate(-49, 142.8)`}>
+              <path
+                d="M 56,-169 L 134,-180 L 139.4,-169 L 136,-156 L 65,-105 L 52,-114 Q 65,-139 47,-159 Z"
                 fill={fillSoft}
                 stroke={outlinePrimary}
                 strokeWidth="2.0"
                 strokeLinejoin="round"
               />
-              <polygon points="60,-161 87,-165 91,-132 70,-116 67,-138" fill={rubyFill} stroke={accentRed} strokeWidth="1.3" />
-              <polygon points="91,-166 112,-169 115,-149 95,-135" fill={rubyFill} stroke={accentRed} strokeWidth="1.3" />
-              <polygon points="116,-170 131,-172 131,-161 119,-152" fill={rubyFill} stroke={accentRed} strokeWidth="1.3" />
+              <path
+                d="M 60,-163 L 87,-167 L 91,-132 L 68,-115 L 59,-121 Q 70,-139 54,-156 Z"
+                fill={rubyFill}
+                stroke={accentRed}
+                strokeWidth="1.3"
+                strokeLinejoin="round"
+              />
+              <polygon points="91,-167 112,-170 115,-149 95,-135" fill={rubyFill} stroke={accentRed} strokeWidth="1.3" />
+              <polygon points="116,-171 131,-173 131,-161 119,-152" fill={rubyFill} stroke={accentRed} strokeWidth="1.3" />
             </g>
 
             {/* Dynamic Sphere Head, Brow Arc, Twin Blisters, Eye Dish, 4 Green Eyes & Sensor Pod */}
@@ -380,8 +469,8 @@ export const BlueprintDrawings: React.FC<BlueprintDrawingsProps> = ({
             </g>
 
             {/* Dynamic Dimension: Total Wingspan */}
-            <line x1={-wingHalfPx} y1={wingAnchorY - 22 * ws} x2={-wingHalfPx} y2={sphereTopY - 28} stroke={accentBlue} strokeWidth="0.8" />
-            <line x1={wingHalfPx} y1={wingAnchorY - 22 * ws} x2={wingHalfPx} y2={sphereTopY - 28} stroke={accentBlue} strokeWidth="0.8" />
+            <line x1={-wingHalfPx} y1={wingAnchorY - 22 * effHei} x2={-wingHalfPx} y2={sphereTopY - 28} stroke={accentBlue} strokeWidth="0.8" />
+            <line x1={wingHalfPx} y1={wingAnchorY - 22 * effHei} x2={wingHalfPx} y2={sphereTopY - 28} stroke={accentBlue} strokeWidth="0.8" />
             <line x1={-wingHalfPx + 2} y1={sphereTopY - 20} x2={wingHalfPx - 2} y2={sphereTopY - 20} stroke={accentBlue} strokeWidth="1.1" markerStart="url(#arrowStart)" markerEnd="url(#arrowEnd)" />
             <text x="0" y={sphereTopY - 27} textAnchor="middle" fill={accentBlue} fontSize="11.5" fontWeight="600" fontFamily="JetBrains Mono, monospace">
               总宽 W {dims.totalWingspan} mm（{dims.wingToHeadRatio.toFixed(2)}D · 球径 Ø{dims.sphereDiameter}）
@@ -429,37 +518,39 @@ export const BlueprintDrawings: React.FC<BlueprintDrawingsProps> = ({
             />
             <rect x="-39.1" y="-74.8" width="78.2" height="30.6" fill={fillSoft} stroke={outlinePrimary} strokeWidth="1.7" />
 
-            {/* Dynamic Sphere Side Outline, Bezel & Pod */}
+            {/* Dynamic Sphere Side Outline, Bezel, Brow-Line Groove & Pod */}
             <g transform={`translate(0, ${headCenterY}) scale(${hs}) translate(0, ${-baseHeadY})`}>
               <circle cx="0" cy="-139.4" r="71.4" fill={fillSoft} stroke={outlinePrimary} strokeWidth="2.0" />
               <line x1="0" y1="-210.8" x2="0" y2="-68" stroke={accentBlue} strokeWidth="1.2" strokeDasharray="5 3" />
+              {/* Brow-line tick groove seam reference (z = 22.8 mm -> x = 38.8 px) */}
+              <line x1="38.8" y1="-201" x2="38.8" y2="-135" stroke={accentBlue} strokeWidth="1.4" strokeDasharray="3 2" />
               <polygon points="65,-178 76,-173 76,-107 65,-102" fill={fillSoft} stroke={outlinePrimary} strokeWidth="1.6" />
               <polygon points="16,-96 38,-90 34,-73 14,-79" fill={fillSoft} stroke={accentRed} strokeWidth="1.3" />
             </g>
 
-            {/* Dynamic Wing + Flared Saucer Rear Halo Collar Side Profile */}
-            <g transform={`translate(0, ${headCenterY}) scale(${haloXZ}, ${0.5 * hs + 0.5 * ws}) translate(0, ${-baseHeadY})`}>
+            {/* Dynamic Wing + Rear Halo Collar matching wing top height & forward cheek wrap */}
+            <g transform={`translate(0, ${headCenterY}) scale(${haloZ}, ${haloY}) translate(0, ${-baseHeadY})`}>
               <polygon
-                points="-108,-161 -102,-142 -79,-121 -48,-122 24,-108 32,-176 -52,-154"
+                points="-108,-180 -106,-159 -78,-118 -48,-120 46,-108 49.5,-176 -52,-171"
                 fill={fillSoft}
                 stroke={outlinePrimary}
                 strokeWidth="1.9"
                 strokeLinejoin="round"
               />
-              <line x1="26" y1="-174" x2="21" y2="-112" stroke={accentRed} strokeWidth="2.6" />
-              <line x1="-106" y1="-159" x2="-52" y2="-152" stroke={outlineSecondary} strokeWidth="1.1" />
+              <line x1="48" y1="-174" x2="45" y2="-111" stroke={accentRed} strokeWidth="2.6" />
+              <line x1="-106" y1="-178" x2="-52" y2="-169" stroke={outlineSecondary} strokeWidth="1.1" />
               <circle cx="-54" cy="-110" r="10.5" fill={blackCavity} stroke={outlinePrimary} strokeWidth="1.3" />
             </g>
 
             {/* Dynamic Dimension: Total Depth */}
-            <line x1={-108 * haloXZ} y1={headCenterY - 20} x2={-108 * haloXZ} y2={sphereTopY - 28} stroke={accentBlue} strokeWidth="0.8" />
+            <line x1={-108 * haloZ} y1={headCenterY - 20} x2={-108 * haloZ} y2={sphereTopY - 28} stroke={accentBlue} strokeWidth="0.8" />
             <line x1={76 * hs} y1={headCenterY} x2={76 * hs} y2={sphereTopY - 28} stroke={accentBlue} strokeWidth="0.8" />
-            <line x1={-108 * haloXZ + 2} y1={sphereTopY - 20} x2={76 * hs - 2} y2={sphereTopY - 20} stroke={accentBlue} strokeWidth="1.1" markerStart="url(#arrowStart)" markerEnd="url(#arrowEnd)" />
-            <text x={(76 * hs - 108 * haloXZ) * 0.5} y={sphereTopY - 27} textAnchor="middle" fill={accentBlue} fontSize="11.5" fontWeight="600" fontFamily="JetBrains Mono, monospace">
+            <line x1={-108 * haloZ + 2} y1={sphereTopY - 20} x2={76 * hs - 2} y2={sphereTopY - 20} stroke={accentBlue} strokeWidth="1.1" markerStart="url(#arrowStart)" markerEnd="url(#arrowEnd)" />
+            <text x={(76 * hs - 108 * haloZ) * 0.5} y={sphereTopY - 27} textAnchor="middle" fill={accentBlue} fontSize="11.5" fontWeight="600" fontFamily="JetBrains Mono, monospace">
               最大纵深 D {dims.totalDepth} mm（含环状后翼）
             </text>
 
-            <text x={-108 * haloXZ - 6} y={headCenterY - 40} textAnchor="end" fill={accentBlue} fontSize="10" fontFamily="Noto Sans SC, sans-serif">
+            <text x={-108 * haloZ - 6} y={headCenterY - 40} textAnchor="end" fill={accentBlue} fontSize="10" fontFamily="Noto Sans SC, sans-serif">
               同色环状后翼（厚 {dims.rearRingThickness}mm）
             </text>
           </g>
@@ -481,10 +572,10 @@ export const BlueprintDrawings: React.FC<BlueprintDrawingsProps> = ({
             {/* Compact Tapered Base Projection (Ø92mm -> R = 78.2px) */}
             <circle cx="0" cy="0" r="78.2" fill="none" stroke={accentOrange} strokeWidth="1.1" strokeDasharray="5 4" />
 
-            {/* Dynamic Continuous Semicircular Rear Annular Halo Ring + Wings */}
-            <g transform={`scale(${haloXZ})`}>
+            {/* Dynamic Continuous Semicircular Rear Annular Halo Ring + Forward-Wrapped Wings */}
+            <g transform={`scale(${effLen}, ${haloZ})`}>
               <path
-                d="M -56,-28 L -139.4,-6 L -128,16 L -108,20 A 107,106 0 0,0 108,20 L 128,16 L 139.4,-6 L 56,-28 Z"
+                d="M -46,-49.5 L -139.4,-33 L -128,8 L -108,20 A 107,106 0 0,0 108,20 L 128,8 L 139.4,-33 L 46,-49.5 Z"
                 fill={fillSoft}
                 stroke={outlinePrimary}
                 strokeWidth="2.0"
@@ -497,13 +588,14 @@ export const BlueprintDrawings: React.FC<BlueprintDrawingsProps> = ({
                 strokeWidth="1.2"
                 strokeDasharray="6 3"
               />
-              <line x1="-58" y1="-23" x2="-134" y2="-4" stroke={accentRed} strokeWidth="2.4" />
-              <line x1="58" y1="-23" x2="134" y2="-4" stroke={accentRed} strokeWidth="2.4" />
+              <line x1="-50" y1="-47" x2="-135" y2="-31" stroke={accentRed} strokeWidth="2.4" />
+              <line x1="50" y1="-47" x2="135" y2="-31" stroke={accentRed} strokeWidth="2.4" />
             </g>
 
-            {/* Dynamic Central Sphere Plan Circle */}
+            {/* Dynamic Central Sphere Plan Circle + Brow-Line Groove Arc */}
             <g transform={`scale(${hs})`}>
               <circle cx="0" cy="0" r="71.4" fill={fillSoft} stroke={outlinePrimary} strokeWidth="2.0" />
+              <line x1="-60" y1="-38.8" x2="60" y2="-38.8" stroke={accentBlue} strokeWidth="1.2" strokeDasharray="3 2" />
               <polygon points="-38,-62 -38,-74 38,-74 38,-62" fill={fillSoft} stroke={outlinePrimary} strokeWidth="1.5" />
               <circle cx="-30" cy="-18" r="11.5" fill="none" stroke={outlineSecondary} strokeWidth="1.2" />
               <circle cx="30" cy="-18" r="11.5" fill="none" stroke={outlineSecondary} strokeWidth="1.2" />

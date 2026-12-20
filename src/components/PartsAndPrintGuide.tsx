@@ -94,7 +94,15 @@ export const PartsAndPrintGuide: React.FC<PartsAndPrintGuideProps> = ({
           <button
             type="button"
             onClick={() =>
-              exportAsuradaSTL(config.scaleFactor, 'ALL', config.headScale, config.wingScale)
+              exportAsuradaSTL(
+                config.scaleFactor,
+                'ALL',
+                config.headScale,
+                config.wingScale,
+                config.wingLengthScale,
+                config.wingWidthScale,
+                config.wingHeightScale,
+              )
             }
             className="inline-flex items-center gap-1.5 rounded-md bg-sky-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-sky-400 transition-colors whitespace-nowrap"
           >
@@ -189,6 +197,76 @@ export const PartsAndPrintGuide: React.FC<PartsAndPrintGuideProps> = ({
             <div className="mt-1 text-xl font-bold font-mono-num text-sky-400">
               {spec.totals.totalPrintHours} h
             </div>
+          </div>
+        </div>
+
+        {/* Manual Twin Wing Length / Width / Height Sliders */}
+        <div className="lg:col-span-12 grid grid-cols-1 sm:grid-cols-4 gap-5 border-t border-white/10 pt-4 items-center">
+          <div>
+            <div className="flex items-center justify-between text-xs mb-1">
+              <span className="text-slate-300">双翼长度（外延 X）</span>
+              <span className="font-mono-num text-sky-400 font-semibold">
+                {Math.round(config.wingLengthScale * 100)}%
+              </span>
+            </div>
+            <input
+              type="range"
+              min={0.65}
+              max={1.4}
+              step={0.02}
+              value={config.wingLengthScale}
+              onChange={(e) => onUpdateConfig({ wingLengthScale: Number(e.target.value) })}
+              className="cad-slider w-full"
+            />
+          </div>
+          <div>
+            <div className="flex items-center justify-between text-xs mb-1">
+              <span className="text-slate-300">双翼宽度（前后 Z）</span>
+              <span className="font-mono-num text-sky-400 font-semibold">
+                {Math.round(config.wingWidthScale * 100)}%
+              </span>
+            </div>
+            <input
+              type="range"
+              min={0.65}
+              max={1.4}
+              step={0.02}
+              value={config.wingWidthScale}
+              onChange={(e) => onUpdateConfig({ wingWidthScale: Number(e.target.value) })}
+              className="cad-slider w-full"
+            />
+          </div>
+          <div>
+            <div className="flex items-center justify-between text-xs mb-1">
+              <span className="text-slate-300">双翼高度（纵高 Y）</span>
+              <span className="font-mono-num text-sky-400 font-semibold">
+                {Math.round(config.wingHeightScale * 100)}%
+              </span>
+            </div>
+            <input
+              type="range"
+              min={0.65}
+              max={1.4}
+              step={0.02}
+              value={config.wingHeightScale}
+              onChange={(e) => onUpdateConfig({ wingHeightScale: Number(e.target.value) })}
+              className="cad-slider w-full"
+            />
+          </div>
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() =>
+                onUpdateConfig({
+                  wingLengthScale: 1.0,
+                  wingWidthScale: 1.0,
+                  wingHeightScale: 1.0,
+                })
+              }
+              className="w-full sm:w-auto rounded-md border border-white/12 bg-[#0D1117] px-3.5 py-2 text-xs font-medium text-slate-300 hover:border-sky-500/40 hover:text-white transition-colors whitespace-nowrap"
+            >
+              重置双翼长宽高 (100%)
+            </button>
           </div>
         </div>
       </div>
@@ -290,6 +368,9 @@ export const PartsAndPrintGuide: React.FC<PartsAndPrintGuideProps> = ({
                             part.id,
                             config.headScale,
                             config.wingScale,
+                            config.wingLengthScale,
+                            config.wingWidthScale,
+                            config.wingHeightScale,
                           )
                         }
                         className="inline-flex items-center gap-1 rounded bg-sky-500/15 border border-sky-500/35 px-2.5 py-1.5 text-xs font-medium text-sky-300 hover:bg-sky-500 hover:text-slate-950 transition-colors"

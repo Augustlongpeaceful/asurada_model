@@ -50,7 +50,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({ open, onClose, spec })
             </h2>
             <p className="mt-0.5 text-xs text-slate-400 font-mono-num">
               纯外壳 6 件组 · 整机 {scalePct}% · 球头 {Math.round(spec.config.headScale * 100)}% / 双翼{' '}
-              {Math.round(spec.config.wingScale * 100)}% · 翼展 {spec.dims.totalWingspan} × 球径 Ø
+              {Math.round(spec.config.wingScale * 100)}%（长{Math.round(spec.config.wingLengthScale * 100)}/宽
+              {Math.round(spec.config.wingWidthScale * 100)}/高
+              {Math.round(spec.config.wingHeightScale * 100)}%） · 翼展 {spec.dims.totalWingspan} × 球径 Ø
               {spec.dims.sphereDiameter} mm
             </p>
           </div>
@@ -131,6 +133,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({ open, onClose, spec })
                     'ALL',
                     spec.config.headScale,
                     spec.config.wingScale,
+                    spec.config.wingLengthScale,
+                    spec.config.wingWidthScale,
+                    spec.config.wingHeightScale,
                   )
                 }
                 className="inline-flex items-center gap-1.5 rounded-md bg-sky-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-sky-400 transition-colors whitespace-nowrap"
@@ -151,6 +156,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({ open, onClose, spec })
                       part.id,
                       spec.config.headScale,
                       spec.config.wingScale,
+                      spec.config.wingLengthScale,
+                      spec.config.wingWidthScale,
+                      spec.config.wingHeightScale,
                     )
                   }
                   className="flex items-center justify-between gap-3 rounded-md border border-white/10 bg-[#0D1117] px-3.5 py-2.5 text-left hover:border-sky-500/40 hover:bg-[#111927] transition-colors"

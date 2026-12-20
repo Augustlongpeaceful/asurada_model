@@ -6,7 +6,10 @@ export interface ParametricConfig {
   scalePreset: ScalePresetId;
   scaleFactor: number;
   headScale: number; // 0.85 - 1.30 (manual spherical head multiplier)
-  wingScale: number; // 0.65 - 1.15 (manual twin wing multiplier)
+  wingScale: number; // 0.65 - 1.15 (manual uniform twin wing multiplier)
+  wingLengthScale: number; // 0.65 - 1.40 (manual wing X-axis span/length multiplier)
+  wingWidthScale: number; // 0.65 - 1.40 (manual wing Z-axis depth/width multiplier)
+  wingHeightScale: number; // 0.65 - 1.40 (manual wing Y-axis height multiplier)
   wallThicknessMm: number; // 2.0 - 3.5 mm
   clearanceMm: number; // 0.15 - 0.35 mm
   opticMode: OpticMode;
@@ -362,22 +365,30 @@ export function computeAsuradaSpec(config: ParametricConfig): ComputedSpec {
   const s = config.scaleFactor;
   const hs = Math.min(1.3, Math.max(0.85, config.headScale ?? 1.0));
   const ws = Math.min(1.15, Math.max(0.65, config.wingScale ?? 1.0));
+  const wl = Math.min(1.4, Math.max(0.65, config.wingLengthScale ?? 1.0));
+  const ww = Math.min(1.4, Math.max(0.65, config.wingWidthScale ?? 1.0));
+  const wh = Math.min(1.4, Math.max(0.65, config.wingHeightScale ?? 1.0));
+  const effWingLen = ws * wl;
+  const effWingWid = ws * ww;
+  const effWingHei = ws * wh;
   const haloXZ = 0.65 * hs + 0.35 * ws;
+  const haloY = 0.5 * hs + 0.5 * effWingHei;
+  const haloZ = haloXZ * (0.85 + 0.15 * ww);
   const wallRatio = config.wallThicknessMm / 2.5;
 
   const sphereDiameter = round1(BASE_DIMENSIONS_MM.sphereDiameter * s * hs);
-  const wingTipHalfMm = (29.0 * hs + 53.1 * ws) * s;
+  const wingTipHalfMm = (29.0 * hs + 53.1 * effWingLen) * s;
   const totalWingspan = round1(wingTipHalfMm * 2);
   const wingProtrusionEach = round1(Math.max(0, (totalWingspan - sphereDiameter) * 0.5));
   const baseTopY = BASE_DIMENSIONS_MM.baseRingHeight + BASE_DIMENSIONS_MM.neckVisibleHeight - 1.0; // ~40mm neck seat
   const totalHeight = round1((baseTopY + BASE_DIMENSIONS_MM.sphereDiameter * hs) * s);
   const rearRingOuterDia = round1(BASE_DIMENSIONS_MM.rearRingOuterDia * s * haloXZ);
-  const rearRingThickness = round1(BASE_DIMENSIONS_MM.rearRingThickness * s * (0.5 * hs + 0.5 * ws));
+  const rearRingThickness = round1(BASE_DIMENSIONS_MM.rearRingThickness * s * haloY);
 
   const dims = {
     totalWingspan,
     sphereDiameter,
-    totalDepth: round1((BASE_DIMENSIONS_MM.sphereDiameter * 0.5 * hs + BASE_DIMENSIONS_MM.rearRingOuterDia * 0.5 * haloXZ) * s),
+    totalDepth: round1((BASE_DIMENSIONS_MM.sphereDiameter * 0.5 * hs + BASE_DIMENSIONS_MM.rearRingOuterDia * 0.5 * haloZ) * s),
     totalHeight,
     faceBezelOuterDia: round1(BASE_DIMENSIONS_MM.faceBezelOuterDia * s * hs),
     faceRecessInnerDia: round1(BASE_DIMENSIONS_MM.faceRecessInnerDia * s * hs),
@@ -385,12 +396,12 @@ export function computeAsuradaSpec(config: ParametricConfig): ComputedSpec {
     greenEyePitch: round1(BASE_DIMENSIONS_MM.greenEyePitch * s * hs),
     crownDomeDia: round1(BASE_DIMENSIONS_MM.crownDomeDia * s * hs),
     wingProtrusionEach,
-    wingRootHeight: round1(BASE_DIMENSIONS_MM.wingRootHeight * s * ws),
-    wingDepth: round1(BASE_DIMENSIONS_MM.wingDepth * s * ws),
+    wingRootHeight: round1(BASE_DIMENSIONS_MM.wingRootHeight * s * effWingHei),
+    wingDepth: round1(BASE_DIMENSIONS_MM.wingDepth * s * effWingWid),
     rearRingOuterDia,
     rearRingThickness,
-    wingLensWidth: round1(BASE_DIMENSIONS_MM.wingLensWidth * s * ws),
-    wingLensHeight: round1(BASE_DIMENSIONS_MM.wingLensHeight * s * ws),
+    wingLensWidth: round1(BASE_DIMENSIONS_MM.wingLensWidth * s * effWingLen),
+    wingLensHeight: round1(BASE_DIMENSIONS_MM.wingLensHeight * s * effWingHei),
     chinPodLensDia: round1(BASE_DIMENSIONS_MM.chinPodLensDia * s * hs),
     neckOuterDia: round1(BASE_DIMENSIONS_MM.neckOuterDia * s),
     neckVisibleHeight: round1(BASE_DIMENSIONS_MM.neckVisibleHeight * s),
@@ -402,12 +413,34 @@ export function computeAsuradaSpec(config: ParametricConfig): ComputedSpec {
   };
 
   const parts = PRINTABLE_PARTS.map((p) => {
+    if (p.id === 'SHL-03') {
+      const w = totalWingspan;
+      const d = round1(p.baseDimsMm.d * s * Math.max(haloZ, effWingWid));
+      const h = round1(p.baseDimsMm.h * s * effWingHei);
+      const areaRatio = Math.pow(effWingLen * effWingHei * Math.pow(effWingWid, 0.5), 2 / 2.5) * s * s;
+      return {
+        ...p,
+        dimsMm: { w, d, h },
+        weightGrams: Math.round(p.baseWeightGrams * areaRatio * wallRatio),
+        printMinutes: Math.round(p.basePrintMinutes * Math.pow(s * Math.cbrt(effWingLen * effWingWid * effWingHei), 1.75)),
+        fitClearanceNote: `卡扣公差 ±${config.clearanceMm.toFixed(2)} mm`,
+      };
+    }
+    if (p.id === 'SHL-04') {
+      const w = round1(p.baseDimsMm.w * s * effWingLen);
+      const d = round1(p.baseDimsMm.d * s * effWingWid);
+      const h = round1(p.baseDimsMm.h * s * effWingHei);
+      const volScale = s * Math.cbrt(effWingLen * effWingWid * effWingHei);
+      return {
+        ...p,
+        dimsMm: { w, d, h },
+        weightGrams: Math.round(p.baseWeightGrams * Math.pow(volScale, 2) * wallRatio),
+        printMinutes: Math.round(p.basePrintMinutes * Math.pow(volScale, 1.75)),
+        fitClearanceNote: `卡扣公差 ±${config.clearanceMm.toFixed(2)} mm`,
+      };
+    }
     const partScale =
-      p.id === 'SHL-01' || p.id === 'SHL-02' || p.id === 'SHL-05'
-        ? hs
-        : p.id === 'SHL-03' || p.id === 'SHL-04'
-          ? ws
-          : 1.0;
+      p.id === 'SHL-01' || p.id === 'SHL-02' || p.id === 'SHL-05' ? hs : 1.0;
     const effScale = s * partScale;
     const w = round1(p.baseDimsMm.w * effScale);
     const d = round1(p.baseDimsMm.d * effScale);
@@ -425,10 +458,17 @@ export function computeAsuradaSpec(config: ParametricConfig): ComputedSpec {
 
   const totalWeightGrams = parts.reduce((acc, p) => acc + p.weightGrams, 0);
   const totalMinutes = parts.reduce((acc, p) => acc + p.printMinutes, 0);
-  const maxPartDim = Math.max(dims.sphereDiameter, dims.baseBottomDia, dims.wingDepth * 1.4);
+  const maxPartDim = Math.max(dims.sphereDiameter, dims.baseBottomDia, dims.wingDepth * 1.4, dims.wingLensWidth * 1.6);
 
   return {
-    config: { ...config, headScale: hs, wingScale: ws },
+    config: {
+      ...config,
+      headScale: hs,
+      wingScale: ws,
+      wingLengthScale: wl,
+      wingWidthScale: ww,
+      wingHeightScale: wh,
+    },
     dims,
     parts,
     totals: {

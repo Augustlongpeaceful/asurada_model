@@ -45,8 +45,22 @@ export interface AsuradaModelRig {
   dimensionGroup: THREE.Group;
   updateOpticLights: (timeSec: number, mode: OpticMode) => void;
   applyFinish: (finish: RenderFinish, highlightedPart: PartId | null) => void;
-  applyProportions: (headScale: number, wingScale: number) => void;
-  updateDimensionOverlay: (scaleFactor: number, visible: boolean, headScale?: number, wingScale?: number) => void;
+  applyProportions: (
+    headScale: number,
+    wingScale: number,
+    wingLengthScale?: number,
+    wingWidthScale?: number,
+    wingHeightScale?: number,
+  ) => void;
+  updateDimensionOverlay: (
+    scaleFactor: number,
+    visible: boolean,
+    headScale?: number,
+    wingScale?: number,
+    wingLengthScale?: number,
+    wingWidthScale?: number,
+    wingHeightScale?: number,
+  ) => void;
   dispose: () => void;
 }
 
@@ -190,35 +204,54 @@ function createHardEdgedPolygonShape(
  *  - Sharp flared-upward outer top rim creating a gently cupped upper saucer shelf
  *  - Merges smoothly forward into the left and right angular wing housings
  */
+/**
+ * Shared profile sampler ensuring the rear annular halo collar, outer rim seam,
+ * and 4 top-shelf bolt dimples align identically with the twin wing cross-section:
+ *  - Top outer rim rises flush to the twin wing top height (y ≈ 24.2 mm at sides)
+ *  - Top shelf follows the same +9° upward rake matching the front twin wings
+ *  - Outer vertical nose facet & steep tapered diagonal underside mirror the wing wedge
+ */
+function sampleRearHaloProfile(u: number): {
+  rIn: number;
+  rOutTop: number;
+  rOutBot: number;
+  yBot: number;
+  yOutFacetBot: number;
+  yTopIn: number;
+  yTopOut: number;
+  ch: number;
+} {
+  const backFactor = Math.sin(u * Math.PI);
+  const smoothBack = Math.pow(backFactor, 0.9);
+  return {
+    rIn: 33.5, // Tucked solidly inside Ø84mm sphere (R=42) for watertight merge
+    rOutTop: 64.5 - 1.5 * smoothBack, // Ø126mm outer wing-aligned rim
+    rOutBot: 46.5 - 3.5 * smoothBack, // Steep tapered diagonal underside mirroring twin wings
+    yBot: -11.5 - 1.5 * smoothBack, // Clears lower-rear circular eye cleanly below
+    yOutFacetBot: 12.2 - 1.0 * smoothBack, // Matches wing outer nose lower corner (~11.5..12.5mm)
+    yTopIn: 19.2 - 1.0 * smoothBack, // Matches wing inner-top seam (+8°/+9° upward rake)
+    yTopOut: 24.2 - 1.0 * smoothBack, // Flush up to wing top height (24.2mm at r=64.5mm)
+    ch: 1.6,
+  };
+}
+
 function createRearAnnularHaloGeometry(): THREE.BufferGeometry {
   const SEGMENTS = 60;
-  const thetaStart = -0.22; // Tucks solidly into right (+X) wing housing
-  const thetaEnd = Math.PI + 0.22; // Tucks solidly into left (-X) wing housing
+  const thetaStart = -0.24; // Tucks solidly behind forward-wrapped right (+X) wing bezel
+  const thetaEnd = Math.PI + 0.24; // Tucks solidly behind forward-wrapped left (-X) wing bezel
 
-  // 6-point CCW cross-section in (r, y) space: outward normals verified via (d/dTheta) x (d/dProfile)
+  // 6-point CCW cross-section in (r, y) space matching the twin wing angular wedge profile
   const sampleProfile = (u: number): Array<[number, number]> => {
-    const backFactor = Math.sin(u * Math.PI);
-    const smoothBack = Math.pow(backFactor, 0.9);
-
-    const rIn = 33.5; // Tucked solidly inside Ø84mm sphere (R=42) for watertight merge
-    // Outer top rim flares wide & crisp around the rear (Ø126mm = 1.50D at center back!)
-    const rOutTop = 64.5 - 1.5 * smoothBack;
-    // Outer bottom edge tapers dramatically inward forming the deep anime saucer skirt!
-    const rOutBot = 52.0 - 5.5 * smoothBack;
-
-    // Gentle upward sweep along the back rim forming a smooth saucer curve
-    const yBot = -10.5 - 1.5 * smoothBack;
-    const yTopIn = 4.5 + 1.5 * smoothBack;
-    const yTopOut = 10.5 + 1.8 * smoothBack; // Outer rim rises cleanly higher than inner seam!
-    const ch = 1.8;
+    const { rIn, rOutTop, rOutBot, yBot, yOutFacetBot, yTopIn, yTopOut, ch } =
+      sampleRearHaloProfile(u);
 
     return [
-      [rIn, yBot + 2.2], // 0: inner bottom tucked in sphere
-      [rOutBot - ch, yBot], // 1: lower bottom corner before chamfer
-      [rOutBot + ch * 0.4, yBot + ch], // 2: lower start of steep sloped outer skirt wall
-      [rOutTop, yTopOut - ch], // 3: top outer rim before crisp bevel lip
-      [rOutTop - ch, yTopOut], // 4: top outer saucer lip edge
-      [rIn, yTopIn], // 5: gently cupped upper saucer ledge meeting sphere wall
+      [rIn, yBot + 4.5], // 0: inner bottom tucked into lower sphere cheek
+      [rOutBot, yBot], // 1: lower diagonal corner (deep wing-matching wedge base)
+      [rOutTop - ch * 0.35, yOutFacetBot], // 2: bottom edge of crisp outer wingtip nose facet
+      [rOutTop, yTopOut - ch], // 3: top outer wingtip rim before bevel lip
+      [rOutTop - ch, yTopOut], // 4: top outer lip edge flush with wing top
+      [rIn, yTopIn], // 5: upward-raked upper shelf meeting sphere wall
     ];
   };
 
@@ -293,11 +326,10 @@ function createRearHaloAccentCurve(): THREE.TubeGeometry {
   for (let i = 0; i <= count; i++) {
     const u = i / count;
     const theta = THREE.MathUtils.lerp(thetaStart, thetaEnd, u);
-    const backFactor = Math.sin(u * Math.PI);
-    const smoothBack = Math.pow(backFactor, 0.9);
-    const r = 64.5 - 1.5 * smoothBack - 1.1;
-    const yTopOut = 10.5 + 1.8 * smoothBack;
-    pts.push(new THREE.Vector3(r * Math.cos(theta), yTopOut + 0.15, -r * Math.sin(theta)));
+    const uMesh = THREE.MathUtils.clamp((theta + 0.24) / (Math.PI + 0.48), 0, 1);
+    const { rOutTop, yTopOut } = sampleRearHaloProfile(uMesh);
+    const r = rOutTop - 1.1;
+    pts.push(new THREE.Vector3(r * Math.cos(theta), yTopOut + 0.12, -r * Math.sin(theta)));
   }
   const curve = new THREE.CatmullRomCurve3(pts);
   return new THREE.TubeGeometry(curve, 52, 0.52, 8, false);
@@ -860,9 +892,9 @@ export function buildAsuradaModel(_isSoftwareGl: boolean, maxAnisotropy = 4): As
   // 3× Rear Upper Glossy Dark Obsidian Sensor Domes matching WechatIMG298_6fe33886.jpg!
   // Center dome faces straight back/up; left & right domes flank symmetrically above the halo rim.
   const rearDomeSpecs = [
-    { azim: Math.PI, elev: 0.62, radius: 7.4, ringR: 7.9 }, // Prominent center-rear dome
-    { azim: Math.PI - 0.76, elev: 0.72, radius: 6.2, ringR: 6.6 }, // Rear-left upper dome
-    { azim: Math.PI + 0.76, elev: 0.72, radius: 6.2, ringR: 6.6 }, // Rear-right upper dome
+    { azim: Math.PI, elev: 0.84, radius: 7.2, ringR: 7.7 }, // Prominent center-rear dome lifted cleanly above wing-height halo rim
+    { azim: Math.PI - 0.78, elev: 0.88, radius: 5.9, ringR: 6.3 }, // Rear-left upper dome
+    { azim: Math.PI + 0.78, elev: 0.88, radius: 5.9, ringR: 6.3 }, // Rear-right upper dome
   ];
   rearDomeSpecs.forEach(({ azim, elev, radius, ringR }) => {
     const rGroup = new THREE.Group();
@@ -1041,46 +1073,84 @@ export function buildAsuradaModel(_isSoftwareGl: boolean, maxAnisotropy = 4): As
   const rearWingRing = new THREE.Group();
   rearWingRing.name = 'SHL-03_Rear_Annular_Halo_Collar';
 
-  // Standardized right-wing (+X) polygon in wing-local coordinates:
-  // Anchor X = ±29.0 mm, yaw -0.18 rad -> world wingtip X ≈ ±82.0 mm (Total Wingspan = 164.0 mm = 1.95D!)
-  const outerBezelPts: Array<[number, number]> = [
-    [-0.5, 17.5], // Inner-Top hugging sphere upper cheek
-    [50.0, 24.5], // Outer-Top sharp wingtip corner (gentle +8° straight upward sweep!)
-    [54.0, 17.5], // Outer wingtip crisp nose facet (~15mm sturdy tip height)
-    [51.5, 9.5], // Outer-Lower wingtip corner
-    [9.2, -24.5], // Deep Lower-Inner corner (dead-straight ~34° anime diagonal!)
-    [3.2, -22.8], // Lower-Inner chamfer step hugging sphere cheek
-    [7.8, -2.5], // Inner-Lower chevron bend around Ø42 eye dish
-    [-1.8, 11.8], // Inner-Upper chevron bend hugging sphere
-  ];
-  const outerBezelRadii = [2.6, 3.6, 3.2, 3.2, 2.4, 2.2, 2.8, 2.4];
+  // Helper: Samples a buttery-smooth concave quadratic curve along the inner wing edge
+  // so outer white frame, black gasket pocket, and inner red prism cell run 100% parallel
+  // hugging the circular Ø42mm eye cavity (exact match to image_e90d0787.png!)
+  const sampleQuadArc = (
+    p0: [number, number],
+    ctrl: [number, number],
+    p2: [number, number],
+    steps = 10,
+  ): Array<[number, number]> => {
+    const out: Array<[number, number]> = [];
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const omt = 1 - t;
+      out.push([
+        omt * omt * p0[0] + 2 * omt * t * ctrl[0] + t * t * p2[0],
+        omt * omt * p0[1] + 2 * omt * t * ctrl[1] + t * t * p2[1],
+      ]);
+    }
+    return out;
+  };
 
-  // Recessed matte-black gasket pocket leaving a bold uniform ~4.6mm chamfered white/silver border
-  const innerRecessPts: Array<[number, number]> = [
-    [4.4, 13.4],
-    [45.8, 19.4],
-    [47.0, 12.2],
-    [10.2, -17.8],
-    [11.4, -2.2],
+  // Standardized right-wing (+X) outer bezel: crisp straight outer edges + sleek concave '(' inner curve!
+  const bezelInnerArc = sampleQuadArc([1.8, -18.6], [9.6, -2.5], [-1.2, 11.2], 10);
+  const outerBezelPts: Array<[number, number]> = [
+    [5.2, 17.8], // Upper-inner angled shoulder facet corner
+    [50.0, 24.5], // Outer-Top sharp wingtip corner (gentle +8° straight upward sweep)
+    [54.0, 17.5], // Outer wingtip crisp nose facet
+    [51.5, 9.5], // Outer-Lower wingtip corner
+    [9.2, -24.5], // Deep Lower-Inner sharp corner (dead-straight ~34° anime diagonal)
+    ...bezelInnerArc, // Smooth concave '(' arc curving cleanly from lower horn to upper horn
   ];
-  const innerRecessRadii = [1.5, 2.2, 2.2, 1.5, 1.8];
+  const outerBezelRadii = [
+    1.6,
+    3.2,
+    2.6,
+    2.6,
+    1.6,
+    0.8,
+    ...new Array(Math.max(0, bezelInnerArc.length - 2)).fill(0.15),
+    0.8,
+  ];
+
+  // Recessed matte-black gasket pocket offset uniformly inside the outer frame for a sleek anime white rim
+  const pocketInnerArc = sampleQuadArc([3.6, -15.8], [11.6, -2.5], [0.9, 9.8], 10);
+  const innerRecessPts: Array<[number, number]> = [
+    [6.4, 14.9],
+    [46.2, 20.1],
+    [48.0, 12.6],
+    [10.2, -18.4],
+    ...pocketInnerArc,
+  ];
+  const innerRecessRadii = [
+    1.0,
+    1.9,
+    1.9,
+    1.0,
+    0.6,
+    ...new Array(Math.max(0, pocketInnerArc.length - 2)).fill(0.15),
+    0.6,
+  ];
 
   const wingFrameHolders: Array<{ side: -1 | 1; group: THREE.Group }> = [];
   const wingLensHolders: Array<{ side: -1 | 1; group: THREE.Group }> = [];
 
   const buildAngularWingFrame = (side: -1 | 1, targetGroup: THREE.Group) => {
     const holder = new THREE.Group();
-    holder.position.set(side * 29.0, 2.0, 8.2);
-    holder.rotation.set(0.0, side * -0.18, 0.0);
+    // Extends forward onto the front sphere cheek so the full concave curved inner white rim sits proud of the sphere
+    holder.position.set(side * 27.5, 2.0, 20.6);
+    holder.rotation.set(0.0, side * 0.18, 0.0);
     wingFrameHolders.push({ side, group: holder });
 
-    // 1. Sturdy Chamfered Pearl-White / Silver Front Wing Bezel Housing
+    // 1. Sleek Chamfered Pearl-White / Silver Front Wing Bezel Housing
     const bezelShape = createHardEdgedPolygonShape(outerBezelPts, outerBezelRadii);
     const bezelGeo = new THREE.ExtrudeGeometry(bezelShape, {
-      depth: 10.5,
+      depth: 11.5,
       bevelEnabled: true,
-      bevelThickness: 2.0,
-      bevelSize: 1.6,
+      bevelThickness: 1.6,
+      bevelSize: 1.1,
       bevelSegments: 2,
       curveSegments: 12,
     });
@@ -1089,17 +1159,18 @@ export function buildAsuradaModel(_isSoftwareGl: boolean, maxAnisotropy = 4): As
     const bezelMesh = registerMesh(new THREE.Mesh(bezelGeo, materials.silverBezel), 'SHL-03', 'bezel');
     holder.add(bezelMesh);
 
-    // 2. Solid Rear Shoulder Transition blending wing housing seamlessly into the body-colored rear halo collar
+    // 2. Solid Rear Shoulder Transition bridging forward-wrapped wing bezel seamlessly into rear halo collar
     const shoulderPts: Array<[number, number]> = [
-      [-1.0, 16.0],
+      [6.2, 16.2],
       [44.5, 22.0],
       [45.5, 10.5],
-      [9.2, -21.0],
-      [-1.0, 2.0],
+      [10.2, -21.0],
+      [6.6, -16.0],
+      [7.8, -2.5],
     ];
-    const shoulderShape = createHardEdgedPolygonShape(shoulderPts, [2.0, 2.6, 2.6, 2.2, 2.0]);
+    const shoulderShape = createHardEdgedPolygonShape(shoulderPts, [1.6, 2.4, 2.4, 1.8, 1.6, 1.8]);
     const shoulderGeo = new THREE.ExtrudeGeometry(shoulderShape, {
-      depth: 13.5,
+      depth: 25.0,
       bevelEnabled: true,
       bevelThickness: 1.8,
       bevelSize: 1.4,
@@ -1109,13 +1180,13 @@ export function buildAsuradaModel(_isSoftwareGl: boolean, maxAnisotropy = 4): As
     const pos = shoulderGeo.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const z = pos.getZ(i);
-      const t = THREE.MathUtils.clamp((z + 2) / 17.5, 0, 1);
+      const t = THREE.MathUtils.clamp((z + 2) / 29.0, 0, 1);
       const taperX = 0.78 + 0.22 * t;
       const taperY = 0.72 + 0.28 * t;
       pos.setX(i, pos.getX(i) * taperX);
       pos.setY(i, pos.getY(i) * taperY);
     }
-    shoulderGeo.translate(0, 0, -17.0);
+    shoulderGeo.translate(0, 0, -26.0);
     shoulderGeo.computeVertexNormals();
     if (side === -1) shoulderGeo.scale(-1, 1, 1);
     const shoulderMesh = registerMesh(new THREE.Mesh(shoulderGeo, materials.mainBodyGunmetal), 'SHL-03', 'body');
@@ -1128,7 +1199,7 @@ export function buildAsuradaModel(_isSoftwareGl: boolean, maxAnisotropy = 4): As
       bevelEnabled: false,
       curveSegments: 10,
     });
-    pocketGeo.translate(0, 0, 6.4);
+    pocketGeo.translate(0, 0, 7.6);
     if (side === -1) pocketGeo.scale(-1, 1, 1);
     const pocketMesh = registerMesh(new THREE.Mesh(pocketGeo, materials.matteBlack), 'SHL-03', 'fixed');
     holder.add(pocketMesh);
@@ -1153,27 +1224,26 @@ export function buildAsuradaModel(_isSoftwareGl: boolean, maxAnisotropy = 4): As
   // Matches WechatIMG298_6fe33886.jpg (left, rear-left, rear-right, right)
   const dimpleAngles = [0.56, 1.24, Math.PI - 1.24, Math.PI - 0.56];
   dimpleAngles.forEach((theta) => {
-    const u = (theta + 0.22) / (Math.PI + 0.44);
-    const backFactor = Math.sin(u * Math.PI);
-    const smoothBack = Math.pow(backFactor, 0.9);
-    const rOutTop = 64.5 - 1.5 * smoothBack;
-    const rDimple = (33.5 + rOutTop) * 0.54;
-    const tLerp = (rDimple - 33.5) / (rOutTop - 33.5);
-    const yTopIn = 4.5 + 1.5 * smoothBack;
-    const yTopOut = 10.5 + 1.8 * smoothBack;
+    const u = (theta + 0.24) / (Math.PI + 0.48);
+    const { rIn, rOutTop, yTopIn, yTopOut } = sampleRearHaloProfile(u);
+    const rDimple = (rIn + rOutTop) * 0.56;
+    const tLerp = (rDimple - rIn) / (rOutTop - rIn);
     const yDimple = THREE.MathUtils.lerp(yTopIn, yTopOut, tLerp) + 0.12;
+    const slopeAngle = Math.atan2(yTopOut - yTopIn, rOutTop - rIn);
 
     const dimpleRingGeo = new THREE.TorusGeometry(2.15, 0.42, 8, 20);
     dimpleRingGeo.rotateX(Math.PI / 2);
     const dimpleRing = registerMesh(new THREE.Mesh(dimpleRingGeo, materials.darkTrimGunmetal), 'SHL-03', 'trim', false, false);
     dimpleRing.position.set(rDimple * Math.cos(theta), yDimple, -rDimple * Math.sin(theta));
-    dimpleRing.rotation.set(0.0, -theta + Math.PI / 2, -0.2);
+    dimpleRing.rotation.order = 'YXZ';
+    dimpleRing.rotation.set(slopeAngle, Math.PI / 2 - theta, 0.0);
     rearWingRing.add(dimpleRing);
 
     const dimpleCoreGeo = new THREE.CylinderGeometry(1.7, 1.7, 0.5, 16);
     const dimpleCore = registerMesh(new THREE.Mesh(dimpleCoreGeo, materials.matteBlack), 'SHL-03', 'fixed', false, false);
     dimpleCore.position.set(rDimple * Math.cos(theta), yDimple - 0.08, -rDimple * Math.sin(theta));
-    dimpleCore.rotation.set(0.0, -theta + Math.PI / 2, -0.2);
+    dimpleCore.rotation.order = 'YXZ';
+    dimpleCore.rotation.set(slopeAngle, Math.PI / 2 - theta, 0.0);
     rearWingRing.add(dimpleCore);
   });
 
@@ -1191,33 +1261,34 @@ export function buildAsuradaModel(_isSoftwareGl: boolean, maxAnisotropy = 4): As
   const wingLeftLens = new THREE.Group();
   const wingRightLens = new THREE.Group();
 
-  // Cell 1 (Innermost ~44% area: wide tall anime cheek panel)
+  // Cell 1 (Innermost ~44% area: tall curved anime panel with smooth parallel concave inner arc!)
+  const cell1InnerArc = sampleQuadArc([5.0, -14.7], [12.8, -2.5], [2.4, 9.2], 10);
   const cell1Pts: Array<[number, number]> = [
-    [6.0, 12.6],
-    [19.2, 14.8],
+    [7.0, 13.6], // Angled upper-inner shoulder facet parallel to bezel
+    [19.2, 15.3],
     [22.4, -7.2],
-    [11.8, -15.2],
-    [12.4, -2.0],
+    [10.8, -16.8],
+    ...cell1InnerArc,
   ];
   // Cell 2 (Middle ~34% area: bold tall slanted trapezoid)
   const cell2Pts: Array<[number, number]> = [
-    [21.4, 15.1],
-    [33.8, 17.0],
-    [35.8, 3.2],
+    [21.4, 15.6],
+    [34.0, 17.4],
+    [36.0, 3.2],
     [24.4, -5.8],
   ];
   // Cell 3 (Outer wingtip ~22% area: sturdy balanced rounded-trapezoid tip)
   const cell3Pts: Array<[number, number]> = [
-    [35.8, 17.3],
-    [45.4, 18.6],
-    [46.0, 11.8],
-    [37.8, 4.8],
+    [36.0, 17.7],
+    [46.0, 19.0],
+    [46.6, 12.1],
+    [38.0, 4.9],
   ];
 
   const buildThreeCellWingLenses = (side: -1 | 1, targetGroup: THREE.Group) => {
     const holder = new THREE.Group();
-    holder.position.set(side * 29.0, 2.0, 8.2);
-    holder.rotation.set(0.0, side * -0.18, 0.0);
+    holder.position.set(side * 27.5, 2.0, 20.6);
+    holder.rotation.set(0.0, side * 0.18, 0.0);
     wingLensHolders.push({ side, group: holder });
 
     const cellDefs: Array<{ pts: Array<[number, number]>; mat: THREE.Material }> = [
@@ -1226,8 +1297,12 @@ export function buildAsuradaModel(_isSoftwareGl: boolean, maxAnisotropy = 4): As
       { pts: cell3Pts, mat: materials.deepRubyTipMat },
     ];
 
-    cellDefs.forEach(({ pts, mat }) => {
-      const shape = createHardEdgedPolygonShape(pts, pts.map(() => 1.2));
+    cellDefs.forEach(({ pts, mat }, idx) => {
+      const radii =
+        idx === 0
+          ? [0.9, 1.0, 1.0, 0.9, 0.5, ...new Array(Math.max(0, cell1InnerArc.length - 2)).fill(0.12), 0.5]
+          : pts.map(() => 1.0);
+      const shape = createHardEdgedPolygonShape(pts, radii);
       const geo = new THREE.ExtrudeGeometry(shape, {
         depth: 2.6,
         bevelEnabled: true,
@@ -1237,7 +1312,7 @@ export function buildAsuradaModel(_isSoftwareGl: boolean, maxAnisotropy = 4): As
         curveSegments: 8,
       });
       normalizeShapeUVs(geo);
-      geo.translate(0, 0, 7.2);
+      geo.translate(0, 0, 8.2);
       if (side === -1) geo.scale(-1, 1, 1);
       const mesh = registerMesh(new THREE.Mesh(geo, mat), 'SHL-04', 'wingLens', false, false);
       holder.add(mesh);
@@ -1304,11 +1379,24 @@ export function buildAsuradaModel(_isSoftwareGl: boolean, maxAnisotropy = 4): As
     }
   };
 
-  const applyProportions = (headScale: number, wingScale: number) => {
+  const applyProportions = (
+    headScale: number,
+    wingScale: number,
+    wingLengthScale = 1.0,
+    wingWidthScale = 1.0,
+    wingHeightScale = 1.0,
+  ) => {
     const hs = Math.min(1.3, Math.max(0.85, headScale));
     const ws = Math.min(1.15, Math.max(0.65, wingScale));
+    const wl = Math.min(1.4, Math.max(0.65, wingLengthScale));
+    const ww = Math.min(1.4, Math.max(0.65, wingWidthScale));
+    const wh = Math.min(1.4, Math.max(0.65, wingHeightScale));
+    const effLen = ws * wl;
+    const effWid = ws * ww;
+    const effHei = ws * wh;
     const haloXZ = 0.65 * hs + 0.35 * ws;
-    const haloY = 0.5 * hs + 0.5 * ws;
+    const haloY = 0.5 * hs + 0.5 * effHei;
+    const haloZ = haloXZ * (0.85 + 0.15 * ww);
 
     // Keep sphere seated firmly into the top of the cylindrical neck column (Y=40mm)
     headPivot.position.y = 40.0 + SPHERE_R * hs;
@@ -1317,17 +1405,17 @@ export function buildAsuradaModel(_isSoftwareGl: boolean, maxAnisotropy = 4): As
     partRearShell.scale.setScalar(hs);
     partOptics.scale.setScalar(hs);
 
-    // Anchor wing inner roots onto the scaled sphere surface (no gap at any slider value)
+    // Anchor wing inner roots onto the forward sphere cheek (X=length, Y=height, Z=width)
     wingFrameHolders.forEach(({ side, group }) => {
-      group.position.set(side * 29.0 * hs, 2.0 * hs, 8.2 * hs);
-      group.scale.setScalar(ws);
+      group.position.set(side * 27.5 * hs, 2.0 * hs, 20.6 * hs);
+      group.scale.set(effLen, effHei, effWid);
     });
     wingLensHolders.forEach(({ side, group }) => {
-      group.position.set(side * 29.0 * hs, 2.0 * hs, 8.2 * hs);
-      group.scale.setScalar(ws);
+      group.position.set(side * 27.5 * hs, 2.0 * hs, 20.6 * hs);
+      group.scale.set(effLen, effHei, effWid);
     });
 
-    rearWingRing.scale.set(haloXZ, haloY, haloXZ);
+    rearWingRing.scale.set(haloXZ, haloY, haloZ);
   };
 
   const updateDimensionOverlay = (
@@ -1335,6 +1423,9 @@ export function buildAsuradaModel(_isSoftwareGl: boolean, maxAnisotropy = 4): As
     visible: boolean,
     headScale = 1.0,
     wingScale = 1.0,
+    wingLengthScale = 1.0,
+    wingWidthScale = 1.0,
+    wingHeightScale = 1.0,
   ) => {
     dimensionGroup.visible = visible;
     if (!visible) return;
@@ -1342,12 +1433,19 @@ export function buildAsuradaModel(_isSoftwareGl: boolean, maxAnisotropy = 4): As
 
     const hs = Math.min(1.3, Math.max(0.85, headScale));
     const ws = Math.min(1.15, Math.max(0.65, wingScale));
+    const wl = Math.min(1.4, Math.max(0.65, wingLengthScale));
+    const ww = Math.min(1.4, Math.max(0.65, wingWidthScale));
+    const wh = Math.min(1.4, Math.max(0.65, wingHeightScale));
+    const effLen = ws * wl;
+    const effHei = ws * wh;
     const haloXZ = 0.65 * hs + 0.35 * ws;
-    const wingHalf = 29.0 * hs + 53.1 * ws;
+    const haloZ = haloXZ * (0.85 + 0.15 * ww);
+    const wingHalf = 29.0 * hs + 53.1 * effLen;
     const topY = 40.0 + 84.0 * hs;
     const centerY = 40.0 + 42.0 * hs;
     const frontZ = 42.0 * hs;
-    const rearZ = -63.0 * haloXZ;
+    const rearZ = -63.0 * haloZ;
+    const wingRootH = Math.round(46.0 * effHei * scaleFactor * 10) / 10;
 
     const w = Math.round(wingHalf * 2 * scaleFactor * 10) / 10;
     const h = Math.round(topY * scaleFactor * 10) / 10;
@@ -1361,7 +1459,7 @@ export function buildAsuradaModel(_isSoftwareGl: boolean, maxAnisotropy = 4): As
       new THREE.Vector3(-wingHalf, topY + 14, 0),
       new THREE.Vector3(wingHalf, topY + 14, 0),
       new THREE.Vector3(0, 1, 0),
-      `翼展 ${w}mm (${ratio}D)`,
+      `翼展 ${w} / 根高 ${wingRootH}`,
       0x38bdf8,
     );
 

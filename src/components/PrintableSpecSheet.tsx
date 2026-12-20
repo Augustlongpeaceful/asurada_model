@@ -15,7 +15,7 @@ export const PrintableSpecSheet: React.FC<PrintableSpecSheetProps> = ({ spec }) 
       <div className="border-b-2 border-slate-900 pb-3 mb-4 flex items-end justify-between">
         <div>
           <div className="text-[10px] font-mono text-slate-600">
-            SUPER ASURADA 01 · HEAD {Math.round(config.headScale * 100)}% / WING {Math.round(config.wingScale * 100)}% ({dims.wingToHeadRatio.toFixed(2)}D · Ø{dims.sphereDiameter}mm)
+            SUPER ASURADA 01 · HEAD {Math.round(config.headScale * 100)}% / WING {Math.round(config.wingScale * 100)}% (L{Math.round(config.wingLengthScale * 100)}/W{Math.round(config.wingWidthScale * 100)}/H{Math.round(config.wingHeightScale * 100)}% · {dims.wingToHeadRatio.toFixed(2)}D · Ø{dims.sphereDiameter}mm)
           </div>
           <h1 className="text-xl font-bold text-slate-950 mt-0.5">
             阿斯拉达车载机动头（纯外壳件）— 原著比例工程尺寸与打印文档

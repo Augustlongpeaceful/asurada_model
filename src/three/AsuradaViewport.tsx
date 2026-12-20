@@ -166,6 +166,9 @@ export const AsuradaViewport: React.FC<AsuradaViewportProps> = ({
     scaleFactor: config.scaleFactor,
     headScale: config.headScale,
     wingScale: config.wingScale,
+    wingLengthScale: config.wingLengthScale,
+    wingWidthScale: config.wingWidthScale,
+    wingHeightScale: config.wingHeightScale,
     showDimensions: true,
     showDashRef: true,
     selectedPartId: selectedPartId as PartId | null,
@@ -189,18 +192,30 @@ export const AsuradaViewport: React.FC<AsuradaViewportProps> = ({
     simRef.current.scaleFactor = config.scaleFactor;
     simRef.current.headScale = config.headScale;
     simRef.current.wingScale = config.wingScale;
+    simRef.current.wingLengthScale = config.wingLengthScale;
+    simRef.current.wingWidthScale = config.wingWidthScale;
+    simRef.current.wingHeightScale = config.wingHeightScale;
     simRef.current.showDimensions = showDimensions;
     simRef.current.showDashRef = showDashRef;
     simRef.current.selectedPartId = selectedPartId;
 
     if (rigRef.current) {
-      rigRef.current.applyProportions(config.headScale, config.wingScale);
+      rigRef.current.applyProportions(
+        config.headScale,
+        config.wingScale,
+        config.wingLengthScale,
+        config.wingWidthScale,
+        config.wingHeightScale,
+      );
       rigRef.current.applyFinish(config.finish, selectedPartId);
       rigRef.current.updateDimensionOverlay(
         config.scaleFactor,
         showDimensions,
         config.headScale,
         config.wingScale,
+        config.wingLengthScale,
+        config.wingWidthScale,
+        config.wingHeightScale,
       );
     }
     if (dashRefGroupRef.current) {
@@ -216,6 +231,9 @@ export const AsuradaViewport: React.FC<AsuradaViewportProps> = ({
     config.scaleFactor,
     config.headScale,
     config.wingScale,
+    config.wingLengthScale,
+    config.wingWidthScale,
+    config.wingHeightScale,
     showDimensions,
     showDashRef,
     selectedPartId,
@@ -357,13 +375,22 @@ export const AsuradaViewport: React.FC<AsuradaViewportProps> = ({
     const maxAniso = renderer.capabilities.getMaxAnisotropy();
     const rig = buildAsuradaModel(isSoftwareGl, maxAniso);
     rigRef.current = rig;
-    rig.applyProportions(simRef.current.headScale, simRef.current.wingScale);
+    rig.applyProportions(
+      simRef.current.headScale,
+      simRef.current.wingScale,
+      simRef.current.wingLengthScale,
+      simRef.current.wingWidthScale,
+      simRef.current.wingHeightScale,
+    );
     rig.applyFinish(simRef.current.finish, simRef.current.selectedPartId);
     rig.updateDimensionOverlay(
       simRef.current.scaleFactor,
       simRef.current.showDimensions,
       simRef.current.headScale,
       simRef.current.wingScale,
+      simRef.current.wingLengthScale,
+      simRef.current.wingWidthScale,
+      simRef.current.wingHeightScale,
     );
     scene.add(rig.root);
 
@@ -578,8 +605,9 @@ export const AsuradaViewport: React.FC<AsuradaViewportProps> = ({
       <div className="pointer-events-none absolute top-4 left-5 z-10 flex flex-col gap-1">
         <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400 font-mono-num">
           <span className="text-sky-400 font-medium">
-            球头 {Math.round(config.headScale * 100)}% / 双翼 {Math.round(config.wingScale * 100)}%（
-            {spec.dims.wingToHeadRatio.toFixed(2)}D）
+            球头 {Math.round(config.headScale * 100)}% / 双翼 {Math.round(config.wingScale * 100)}%（长
+            {Math.round(config.wingLengthScale * 100)}/宽{Math.round(config.wingWidthScale * 100)}/高
+            {Math.round(config.wingHeightScale * 100)}% · {spec.dims.wingToHeadRatio.toFixed(2)}D）
           </span>
           <span aria-hidden="true">·</span>
           <span>
@@ -665,6 +693,9 @@ export const AsuradaViewport: React.FC<AsuradaViewportProps> = ({
                     selectedPart.id,
                     config.headScale,
                     config.wingScale,
+                    config.wingLengthScale,
+                    config.wingWidthScale,
+                    config.wingHeightScale,
                   )
                 }
                 className="inline-flex items-center gap-1.5 rounded-md bg-sky-500 px-3 py-1.5 text-xs font-medium text-slate-950 hover:bg-sky-400 transition-colors whitespace-nowrap"
@@ -943,97 +974,197 @@ export const AsuradaViewport: React.FC<AsuradaViewportProps> = ({
             )}
 
             {activeTab === 'params' && (
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-x-5 gap-y-3 items-center">
-                <div className="md:col-span-3 flex flex-col gap-1.5">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-white font-medium">圆形头部比例</span>
-                    <span className="font-mono-num text-sky-400">
-                      {Math.round(config.headScale * 100)}% · Ø{spec.dims.sphereDiameter}
-                    </span>
+              <div className="space-y-3">
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-x-5 gap-y-2.5 items-center">
+                  <div className="md:col-span-3 flex flex-col gap-1.5">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-white font-medium">圆形头部比例</span>
+                      <span className="font-mono-num text-sky-400">
+                        {Math.round(config.headScale * 100)}% · Ø{spec.dims.sphereDiameter}
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0.85}
+                      max={1.3}
+                      step={0.02}
+                      value={config.headScale}
+                      onChange={(e) => onUpdateConfig({ headScale: Number(e.target.value) })}
+                      className="cad-slider w-full"
+                      aria-label="圆形头部比例调节"
+                    />
                   </div>
-                  <input
-                    type="range"
-                    min={0.85}
-                    max={1.3}
-                    step={0.02}
-                    value={config.headScale}
-                    onChange={(e) => onUpdateConfig({ headScale: Number(e.target.value) })}
-                    className="cad-slider w-full"
-                    aria-label="圆形头部比例调节"
-                  />
-                </div>
 
-                <div className="md:col-span-3 flex flex-col gap-1.5">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-white font-medium">双翼大小比例</span>
-                    <span className="font-mono-num text-sky-400">
-                      {Math.round(config.wingScale * 100)}% · {spec.dims.wingToHeadRatio.toFixed(2)}D
-                    </span>
+                  <div className="md:col-span-3 flex flex-col gap-1.5">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-white font-medium">双翼整体比例</span>
+                      <span className="font-mono-num text-sky-400">
+                        {Math.round(config.wingScale * 100)}% · {spec.dims.wingToHeadRatio.toFixed(2)}D
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0.65}
+                      max={1.15}
+                      step={0.02}
+                      value={config.wingScale}
+                      onChange={(e) => onUpdateConfig({ wingScale: Number(e.target.value) })}
+                      className="cad-slider w-full"
+                      aria-label="双翼整体比例调节"
+                    />
                   </div>
-                  <input
-                    type="range"
-                    min={0.65}
-                    max={1.15}
-                    step={0.02}
-                    value={config.wingScale}
-                    onChange={(e) => onUpdateConfig({ wingScale: Number(e.target.value) })}
-                    className="cad-slider w-full"
-                    aria-label="双翼大小比例调节"
-                  />
-                </div>
 
-                <div className="md:col-span-3 flex flex-col gap-1.5">
-                  <span className="text-xs text-slate-400">快速比例预设</span>
-                  <div className="flex items-center gap-1 bg-[#0D1117] p-1 rounded-md">
-                    <button
-                      type="button"
-                      onClick={() => onUpdateConfig({ headScale: 1.05, wingScale: 0.95 })}
-                      className={`flex-1 px-2 py-1 text-xs font-medium rounded transition-colors whitespace-nowrap ${
-                        Math.abs(config.headScale - 1.05) < 0.01 &&
-                        Math.abs(config.wingScale - 0.95) < 0.01
-                          ? 'bg-sky-500 text-slate-950'
-                          : 'text-slate-400 hover:text-white'
-                      }`}
-                    >
-                      105/95 推荐
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onUpdateConfig({ headScale: 1.0, wingScale: 1.0 })}
-                      className={`flex-1 px-2 py-1 text-xs font-medium rounded transition-colors whitespace-nowrap ${
-                        Math.abs(config.headScale - 1.0) < 0.01 &&
-                        Math.abs(config.wingScale - 1.0) < 0.01
-                          ? 'bg-sky-500 text-slate-950'
-                          : 'text-slate-400 hover:text-white'
-                      }`}
-                    >
-                      原著 1:1
-                    </button>
-                  </div>
-                </div>
-
-                <div className="md:col-span-3 flex flex-col gap-1.5">
-                  <span className="text-xs text-slate-400">整机车型缩放</span>
-                  <div className="flex items-center gap-1 bg-[#0D1117] p-1 rounded-md">
-                    {SCALE_PRESETS.map((preset) => (
+                  <div className="md:col-span-3 flex flex-col gap-1.5">
+                    <span className="text-xs text-slate-400">快速比例预设</span>
+                    <div className="flex items-center gap-1 bg-[#0D1117] p-1 rounded-md">
                       <button
-                        key={preset.id}
                         type="button"
                         onClick={() =>
                           onUpdateConfig({
-                            scalePreset: preset.id as ScalePresetId,
-                            scaleFactor: preset.factor,
+                            headScale: 1.05,
+                            wingScale: 0.95,
+                            wingLengthScale: 1.0,
+                            wingWidthScale: 1.0,
+                            wingHeightScale: 1.0,
                           })
                         }
                         className={`flex-1 px-2 py-1 text-xs font-medium rounded transition-colors whitespace-nowrap ${
-                          config.scalePreset === preset.id
-                            ? 'bg-[#1F2937] text-white'
+                          Math.abs(config.headScale - 1.05) < 0.01 &&
+                          Math.abs(config.wingScale - 0.95) < 0.01 &&
+                          Math.abs(config.wingLengthScale - 1.0) < 0.01 &&
+                          Math.abs(config.wingWidthScale - 1.0) < 0.01 &&
+                          Math.abs(config.wingHeightScale - 1.0) < 0.01
+                            ? 'bg-sky-500 text-slate-950'
                             : 'text-slate-400 hover:text-white'
                         }`}
                       >
-                        {Math.round(preset.factor * 100)}%
+                        105/95 推荐
                       </button>
-                    ))}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onUpdateConfig({
+                            headScale: 1.0,
+                            wingScale: 1.0,
+                            wingLengthScale: 1.0,
+                            wingWidthScale: 1.0,
+                            wingHeightScale: 1.0,
+                          })
+                        }
+                        className={`flex-1 px-2 py-1 text-xs font-medium rounded transition-colors whitespace-nowrap ${
+                          Math.abs(config.headScale - 1.0) < 0.01 &&
+                          Math.abs(config.wingScale - 1.0) < 0.01 &&
+                          Math.abs(config.wingLengthScale - 1.0) < 0.01 &&
+                          Math.abs(config.wingWidthScale - 1.0) < 0.01 &&
+                          Math.abs(config.wingHeightScale - 1.0) < 0.01
+                            ? 'bg-sky-500 text-slate-950'
+                            : 'text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        原著 1:1
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="md:col-span-3 flex flex-col gap-1.5">
+                    <span className="text-xs text-slate-400">整机车型缩放</span>
+                    <div className="flex items-center gap-1 bg-[#0D1117] p-1 rounded-md">
+                      {SCALE_PRESETS.map((preset) => (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onClick={() =>
+                            onUpdateConfig({
+                              scalePreset: preset.id as ScalePresetId,
+                              scaleFactor: preset.factor,
+                            })
+                          }
+                          className={`flex-1 px-2 py-1 text-xs font-medium rounded transition-colors whitespace-nowrap ${
+                            config.scalePreset === preset.id
+                              ? 'bg-[#1F2937] text-white'
+                              : 'text-slate-400 hover:text-white'
+                          }`}
+                        >
+                          {Math.round(preset.factor * 100)}%
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Row 2: Independent Twin Wing Length / Width / Height Manual Sliders */}
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-x-5 gap-y-2.5 items-center border-t border-white/8 pt-2.5">
+                  <div className="md:col-span-3 flex flex-col gap-1">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-slate-200 font-medium">双翼长度（外延 X）</span>
+                      <span className="font-mono-num text-sky-400">
+                        {Math.round(config.wingLengthScale * 100)}% · {spec.dims.wingProtrusionEach}mm
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0.65}
+                      max={1.4}
+                      step={0.02}
+                      value={config.wingLengthScale}
+                      onChange={(e) => onUpdateConfig({ wingLengthScale: Number(e.target.value) })}
+                      className="cad-slider w-full"
+                      aria-label="双翼长度手动调节"
+                    />
+                  </div>
+
+                  <div className="md:col-span-3 flex flex-col gap-1">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-slate-200 font-medium">双翼宽度（前后 Z）</span>
+                      <span className="font-mono-num text-sky-400">
+                        {Math.round(config.wingWidthScale * 100)}% · {spec.dims.wingDepth}mm
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0.65}
+                      max={1.4}
+                      step={0.02}
+                      value={config.wingWidthScale}
+                      onChange={(e) => onUpdateConfig({ wingWidthScale: Number(e.target.value) })}
+                      className="cad-slider w-full"
+                      aria-label="双翼宽度手动调节"
+                    />
+                  </div>
+
+                  <div className="md:col-span-3 flex flex-col gap-1">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-slate-200 font-medium">双翼高度（纵高 Y）</span>
+                      <span className="font-mono-num text-sky-400">
+                        {Math.round(config.wingHeightScale * 100)}% · {spec.dims.wingRootHeight}mm
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0.65}
+                      max={1.4}
+                      step={0.02}
+                      value={config.wingHeightScale}
+                      onChange={(e) => onUpdateConfig({ wingHeightScale: Number(e.target.value) })}
+                      className="cad-slider w-full"
+                      aria-label="双翼高度手动调节"
+                    />
+                  </div>
+
+                  <div className="md:col-span-3 flex items-center justify-end">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onUpdateConfig({
+                          wingLengthScale: 1.0,
+                          wingWidthScale: 1.0,
+                          wingHeightScale: 1.0,
+                        })
+                      }
+                      className="w-full rounded-md border border-white/10 bg-[#0D1117] px-3 py-1.5 text-xs font-medium text-slate-300 hover:border-sky-500/40 hover:text-white transition-colors whitespace-nowrap"
+                    >
+                      重置双翼长宽高 (100%)
+                    </button>
                   </div>
                 </div>
               </div>

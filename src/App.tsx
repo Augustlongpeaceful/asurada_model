@@ -25,6 +25,9 @@ const DEFAULT_CONFIG: ParametricConfig = {
   scaleFactor: 1.0,
   headScale: 1.05,
   wingScale: 0.95,
+  wingLengthScale: 1.0,
+  wingWidthScale: 1.0,
+  wingHeightScale: 1.0,
   wallThicknessMm: 2.5,
   clearanceMm: 0.2,
   opticMode: 'normal',
@@ -41,6 +44,18 @@ function loadSavedConfig(): ParametricConfig {
       ...parsed,
       headScale: typeof parsed.headScale === 'number' ? parsed.headScale : DEFAULT_CONFIG.headScale,
       wingScale: typeof parsed.wingScale === 'number' ? parsed.wingScale : DEFAULT_CONFIG.wingScale,
+      wingLengthScale:
+        typeof parsed.wingLengthScale === 'number'
+          ? parsed.wingLengthScale
+          : DEFAULT_CONFIG.wingLengthScale,
+      wingWidthScale:
+        typeof parsed.wingWidthScale === 'number'
+          ? parsed.wingWidthScale
+          : DEFAULT_CONFIG.wingWidthScale,
+      wingHeightScale:
+        typeof parsed.wingHeightScale === 'number'
+          ? parsed.wingHeightScale
+          : DEFAULT_CONFIG.wingHeightScale,
     };
   } catch {
     return DEFAULT_CONFIG;

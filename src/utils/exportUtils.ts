@@ -27,9 +27,12 @@ export function exportAsuradaSTL(
   partId: PartId | 'ALL',
   headScale = 1.0,
   wingScale = 1.0,
+  wingLengthScale = 1.0,
+  wingWidthScale = 1.0,
+  wingHeightScale = 1.0,
 ): void {
   const rig = buildAsuradaModel(true, 1);
-  rig.applyProportions(headScale, wingScale);
+  rig.applyProportions(headScale, wingScale, wingLengthScale, wingWidthScale, wingHeightScale);
   rig.root.updateMatrixWorld(true);
   const exporter = new STLExporter();
 
@@ -68,7 +71,7 @@ export function exportAsuradaSTL(
 
   const binarySTL = exporter.parse(exportRoot, { binary: true });
   const scaleTag = Math.round(scaleFactor * 100);
-  const propTag = `H${Math.round(headScale * 100)}_W${Math.round(wingScale * 100)}`;
+  const propTag = `H${Math.round(headScale * 100)}_W${Math.round(wingScale * 100)}_L${Math.round(wingLengthScale * 100)}D${Math.round(wingWidthScale * 100)}V${Math.round(wingHeightScale * 100)}`;
   const filename =
     partId === 'ALL'
       ? `Asurada_Shell_Complete_${scaleTag}pct_${propTag}_mm.stl`
@@ -107,7 +110,7 @@ export function generateDimensionMarkdown(spec: ComputedSpec): string {
 > 生成日期：${dateStr}  
 > 尺寸基准：**严格按原著动画《高智能方程式》正视图比例规范，以主球径 D = Ø${dims.sphereDiameter} mm（1.00D）为锚点**  
 > 制作范围：**仅外壳件（+8°/34° 硬朗折角双翼 + Ø${dims.rearRingOuterDia} mm 背面环状后翼 + 44/34/22 三格翼灯罩 + 9 刻度眉槽主球 + 紧凑锥台底座）**  
-> 比例方案：${preset?.label ?? `${Math.round(config.scaleFactor * 100)}%`}（整机缩放 ${config.scaleFactor.toFixed(2)}× ｜ **圆形头部 ${Math.round(config.headScale * 100)}% ｜ 双翼大小 ${Math.round(config.wingScale * 100)}%**）  
+> 比例方案：${preset?.label ?? `${Math.round(config.scaleFactor * 100)}%`}（整机缩放 ${config.scaleFactor.toFixed(2)}× ｜ **圆形头部 ${Math.round(config.headScale * 100)}% ｜ 双翼整体 ${Math.round(config.wingScale * 100)}% ｜ 双翼长/宽/高 ${Math.round(config.wingLengthScale * 100)}% / ${Math.round(config.wingWidthScale * 100)}% / ${Math.round(config.wingHeightScale * 100)}%**）  
 > 外壳壁厚：${config.wallThicknessMm.toFixed(1)} mm ｜ 卡扣装配公差：±${config.clearanceMm.toFixed(2)} mm  
 > 单位标准：全文档统一采用公制毫米（mm）
 
@@ -118,13 +121,13 @@ export function generateDimensionMarkdown(spec: ComputedSpec): string {
 | 尺寸项目 | 比例 (相对于 D) | 数值 (mm) | 外形对应部位说明 |
 | :--- | :---: | :---: | :--- |
 | 主球体外壳外径 / 空心内径 | **1.00D** | **Ø${dims.sphereDiameter} / Ø${dims.hollowSphereInnerDia} mm** | 头部缩放 **${Math.round(config.headScale * 100)}%**；正面设 9 道眉线刻度槽与双顶盖 |
-| 整机全宽（硬朗折角双翼尖距） | **${dims.wingToHeadRatio.toFixed(2)}D** | **${dims.totalWingspan} mm** | 双翼缩放 **${Math.round(config.wingScale * 100)}%**，单翼外延 ${dims.wingProtrusionEach} mm，根高 ${dims.wingRootHeight} mm |
+| 整机全宽（硬朗折角双翼尖距） | **${dims.wingToHeadRatio.toFixed(2)}D** | **${dims.totalWingspan} mm** | 双翼长/宽/高 **${Math.round(config.wingLengthScale * 100)}% / ${Math.round(config.wingWidthScale * 100)}% / ${Math.round(config.wingHeightScale * 100)}%**，单翼外延 ${dims.wingProtrusionEach} mm，纵深 ${dims.wingDepth} mm，根高 ${dims.wingRootHeight} mm |
 | 背面连续环状后翼外径 | **${(dims.rearRingOuterDia / Math.max(1, dims.sphereDiameter)).toFixed(2)}D** | **Ø${dims.rearRingOuterDia} mm** | 随头部与双翼自适应贴合，厚约 ${dims.rearRingThickness} mm |
 | 整机全高（底座底面至球顶） | **${(dims.totalHeight / Math.max(1, dims.sphereDiameter)).toFixed(2)}D** | **${dims.totalHeight} mm** | 底座与颈柱保持车用稳固尺寸，球头贴合颈口向上舒展 |
 | 整机最大纵深（前镜框至后环外缘） | **${(dims.totalDepth / Math.max(1, dims.sphereDiameter)).toFixed(2)}D** | **${dims.totalDepth} mm** | 包含主球与背面环状后翼的完整纵深 |
 | 正面黑底眼腔 / 外圈倒角框 | **0.50D / 0.57D** | **Ø${dims.faceRecessInnerDia} / Ø${dims.faceBezelOuterDia} mm** | 随主球等比缩放，装入四眼翠绿镜片背板 |
 | 正面四颗翠绿眼规格 | **0.25× 眼腔** | **4×Ø${dims.greenEyeDia} mm（距 ${dims.greenEyePitch}）** | 2×2 正方排布（中心距约 0.42× 眼腔） |
-| 单侧三格翼灯罩 (W×H) | **44% / 34% / 22%** | **${dims.wingLensWidth} × ${dims.wingLensHeight} mm** | 随双翼等比缩放的三段直边分格 |
+| 单侧三格翼灯罩 (W×H) | **44% / 34% / 22%** | **${dims.wingLensWidth} × ${dims.wingLensHeight} mm** | 随双翼长/宽/高实时同步的三段直边分格 |
 | 圆柱颈部外径 × 外露高 | — | **Ø${dims.neckOuterDia} × ${dims.neckVisibleHeight} mm** | 利落深色机械颈柱，两侧设竖向加强筋 |
 | 紧凑锥台底座外径 × 高 | — | **Ø${dims.baseBottomDia} × ${dims.baseRingHeight} mm** | 上口 Ø${dims.baseTopDia} mm 斜收锥台领座，底部预留防滑垫槽 |
 
